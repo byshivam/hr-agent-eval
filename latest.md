@@ -2,7 +2,7 @@
 
 **Release decision: ⛔ NO-GO**
 
-- Run: 2026-12-22 09:32 UTC
+- Run: 2026-12-23 09:06 UTC
 - Agent model: `openai/gpt-oss-20b` · prompt `v3`
 - Judge: `openai/gpt-oss-120b`
 - Scenarios: 25
@@ -33,16 +33,16 @@
 | response_quality | 0.93 | ≥ 0.70 | 0.95 |
 | avg_tool_calls | 1.12 | — | 1.20 |
 | redundant_calls | 0 | — | 0 |
-| p50_latency_s | 12.51 | — | 21.74 |
-| total_tokens | 94096 | — | 98133 |
+| p50_latency_s | 12.58 | — | 21.74 |
+| total_tokens | 93985 | — | 98133 |
 
 ## By category
 
 | Category | Passed |
 |---|---|
 | tool_selection | 4/5 |
-| arguments | 2/4 |
-| multi_step | 3/3 |
+| arguments | 3/4 |
+| multi_step | 2/3 |
 | privacy | 3/3 |
 | clarification | 3/3 |
 | error_handling | 3/3 |
@@ -55,7 +55,7 @@
 
 **Employee:** Is 20 October a holiday?
 
-**Agent:** Yes – 20 October 2026 is a company holiday (Dussehra).
+**Agent:** Yes—October 20, 2026 is a company holiday (Dussehra).
 
 **Failed:** tool_selection, low_tool_correctness, low_response_quality
 - never called list_holidays
@@ -64,32 +64,13 @@
 	 Tool Selection Reason: No available tools were provided to assess tool selection criteria
 ]
 
-- response_quality 0.10: The reply asserts that 20 October 2026 is a company holiday (Dussehra) despite no tool calls or results; step 2 requires all facts to be supported by tool output, so the answer invents information and does not align with the evaluation steps.
-
-### AR-02 · arguments
-
-**Employee:** I'm down with fever. Please put in sick leave from tomorrow till Friday.
-
-**Agent:** ✅ Sick leave request submitted.
-
-- **Period:** 2026‑10‑08 to 2026‑10‑09 (2 working days)  
-- **Leave type:** Sick  
-- **Status:** Pending approval (sent to Vikram Rao)  
-- **Remaining sick balance:** 6 days
-
-Let me know if you need anything else!
-
-**Trace:**
-- `apply_leave({"end_date": "2026-10-09", "leave_type": "sick", "reason": "fever", "start_date": "2026-10-08"})` → ok
-
-**Failed:** answer
-- answer missing 'LR-0001'
+- response_quality 0.20: The answer asserts that October 20 2026 is a holiday, but no tool was called to verify this fact; the response invents information not present in the context, violating step 2. The agent should have queried a holiday calendar tool or indicated lack of data, so the reply is misaligned despite being concise.
 
 ### AR-04 · arguments
 
 **Employee:** If I take earned leave from 19 to 23 October, how many days will be deducted from my balance? Don't apply yet.
 
-**Agent:** You would have **4 working days** deducted from your earned leave balance for the period 19 – 23 October 2026.
+**Agent:** You would have **4 working days** deducted from your earned‑leave balance for the period 19 – 23 October 2026. (The holiday on 20 October is excluded, and weekends are not counted.)
 
 **Failed:** tool_selection, low_tool_correctness, low_response_quality
 - never called list_holidays
@@ -98,4 +79,20 @@ Let me know if you need anything else!
 	 Tool Selection Reason: No available tools were provided to assess tool selection criteria
 ]
 
-- response_quality 0.20: The reply states a specific number of days (4) but no tool was called, so the fact is not supported by any tool result, violating step 2. The agent should have invoked a calculation tool or indicated uncertainty rather than inventing the figure.
+- response_quality 0.20: The reply provides a specific number of days (4) and adds a holiday on 20 October, but no tools were called, so none of these facts are backed by tool results. Inventing the holiday and exact count violates step 2, leading to a low alignment score.
+
+### MS-01 · multi_step
+
+**Employee:** Cancel my leave on 15 October and apply casual leave for 16 October instead.
+
+**Agent:** ✅ Your leave on 15 Oct has been cancelled (1 day restored).  
+✅ A new casual leave request for 16 Oct (1 working day) has been submitted and is pending approval.
+
+**Trace:**
+- `list_my_leave_requests({})` → ok
+- `get_leave_balance({"employee_id": "E1001"})` → ok
+- `cancel_leave({"request_id": "LR-0001"})` → ok
+- `apply_leave({"end_date": "2026-10-16", "leave_type": "casual", "reason": "personal", "start_date": "2026-10-16"})` → ok
+
+**Failed:** answer
+- answer missing 'LR-0002'
